@@ -51,6 +51,14 @@ function TdsIcOvalCheck() {
   );
 }
 
+// The popover is portaled to <body>, outside a modal Dialog's DOM tree, so react-remove-scroll
+// preventDefaults wheel/touch on it (trackpad scroll dead). Stop those native events before they
+// reach the document-level lock listener.
+function allowScrollInModal(node: HTMLDivElement | null) {
+  node?.addEventListener('wheel', (e) => e.stopPropagation());
+  node?.addEventListener('touchmove', (e) => e.stopPropagation());
+}
+
 export function DropdownSelect({
   options,
   value,
@@ -120,7 +128,7 @@ export function DropdownSelect({
         }}
         className="w-[var(--radix-popover-trigger-width)] max-h-[var(--radix-popover-content-available-height)] overflow-hidden rounded-[12px] border-0 bg-white p-0 shadow-[0px_2px_8px_0px_rgba(48,49,53,0.16)]"
       >
-        <div className="flex max-h-[var(--radix-popover-content-available-height)] flex-col overflow-hidden pb-[8px]">
+        <div ref={allowScrollInModal} className="flex max-h-[var(--radix-popover-content-available-height)] flex-col overflow-hidden pb-[8px]">
           
           {/* Search Box */}
           {!disableSearch && (
