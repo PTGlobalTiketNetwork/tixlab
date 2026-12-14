@@ -29,7 +29,7 @@ import { Label } from "../ui/label";
 import { Lightbox } from '../Lightbox';
 import { DeleteConfirmDialog } from '../DeleteConfirmDialog';
 import { AVAILABLE_RATIOS, AVAILABLE_RESOLUTIONS, generateResizePrompt } from '../../../config/generative-resize-presets';
-import { projectId, publicAnonKey } from '../../../../utils/supabase/info';
+import { projectId } from '../../../../utils/supabase/info';
 import { supabase, getAuthToken } from '../../../utils/supabase/client';
 import TdsSiGeneralError from '../../../imports/TdsSiGeneralError404-2031-7672';
 import TdsIcSparklingGeneral from '../../../imports/TdsIcSparklingGeneral';
@@ -297,7 +297,7 @@ export function GenerativeResize({ session }: GenerativeResizeProps) {
       await fetch(`${SERVER_URL}/delete-files`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${await getAuthToken()}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ paths: [path] })
@@ -379,7 +379,7 @@ export function GenerativeResize({ session }: GenerativeResizeProps) {
       const res = await fetch(`${SERVER_URL}/upload`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`
+          'Authorization': `Bearer ${await getAuthToken()}`
         },
         body: formData
       });
@@ -679,7 +679,7 @@ export function GenerativeResize({ session }: GenerativeResizeProps) {
 
         const uploadRes = await fetch(`${SERVER_URL}/upload`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${publicAnonKey}` },
+            headers: { 'Authorization': `Bearer ${await getAuthToken()}` },
             body: formData
         });
 

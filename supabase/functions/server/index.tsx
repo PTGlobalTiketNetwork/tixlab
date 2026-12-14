@@ -144,6 +144,15 @@ async function requireAdmin(c: any): Promise<{ user: any; member: AccessMember }
   return { user, member };
 }
 
+// Guard for write routes that only need a signed-in tiket.com user (no role).
+// The anon key alone is public, so it never passes. Usage:
+//   const { user, denied } = await requireUser(c); if (denied) return denied;
+async function requireUser(c: any): Promise<{ user: any; denied?: undefined } | { user?: undefined; denied: Response }> {
+  const user = await getAuthenticatedUser(c);
+  if (!user) return { denied: c.json({ error: "Authentication required" }, 401) };
+  return { user };
+}
+
 // Guard for routes that spend Replicate credits or expose generation history.
 // Returns a Response to send back when the caller is not an active whitelist
 // member, or null when the request may proceed. The frontend hides these
@@ -740,9 +749,31 @@ async function enforceApprovalOnSave(c: any, incoming: any, stored: any | null):
 
 // --- Banner Endpoints ---
 
+// Shared by POST /banners (re-POST = update) and PUT /banners/:id.
+// A stored non-published banner (draft / ready_for_approval / approved) may only be changed by its creator or an
+// admin, plus the category's illustrator while it is ready_for_approval (Adjust & approve). Published banners stay open to any signed-in user, as in the Banner list.
+// created_by and last_edited_by_* come from the token / stored record, never from the body.
+async function guardBannerWrite(c: any, user: any, stored: any | null, banner: any): Promise<Response | null> {
+  if (stored && stored.status !== "published" && !(await canManageBanner(user, stored))) {
+    // "Adjust & approve": the category's illustrator saves their adjustments to an item in review (PUT), then calls /review.
+    const adjusting = stored.status === "ready_for_approval" && isIllustratorFor(await getAccessMember(user), stored.category);
+    if (!adjusting) return c.json({ error: "You can only edit your own banners and projects until they are published" }, 403);
+    banner.category = stored.category; // illustrator can't move the item into a non-gated category via the body
+  }
+  banner.created_by = stored ? stored.created_by : user.id;
+  if (stored || banner.last_edited_by_id) {
+    const keepName = banner.last_edited_by_id === user.id && banner.last_edited_by_name;
+    banner.last_edited_by_id = user.id;
+    if (!keepName) banner.last_edited_by_name = user.user_metadata?.name || user.email;
+  }
+  return null;
+}
+
 // Create/Update Banner
 app.post(`${ROUTE_PREFIX}/banners`, async (c) => {
   try {
+    const { user, denied: noLogin } = await requireUser(c);
+    if (noLogin) return noLogin;
     const banner = await c.req.json();
     
     // Ensure ID exists
@@ -750,11 +781,6 @@ app.post(`${ROUTE_PREFIX}/banners`, async (c) => {
       banner.id = crypto.randomUUID();
     }
     
-    // Validate required fields (relaxed for drafts)
-    if (!banner.created_by) {
-        return c.json({ error: "created_by is required" }, 400);
-    }
-
     // Timestamps
     const now = () => new Date().toISOString();
     banner.updatedAt = now();
@@ -764,16 +790,15 @@ app.post(`${ROUTE_PREFIX}/banners`, async (c) => {
 
     // Approval gate (TTD Promo Asset): a re-POST of an existing id is treated like an update.
     const existing = await kv.get(`banner:${banner.id}`);
+    const forbidden = await guardBannerWrite(c, user, existing || null, banner);
+    if (forbidden) return forbidden;
     // Test data (created from a dev build): hidden from live lists/Analytics. Only settable when the record is first created.
     if (existing) { if (existing.is_test) banner.is_test = true; else delete banner.is_test; }
     else {
       if (banner.is_test !== true) delete banner.is_test;
       // Dev mode or localhost: a brand-new record is test data, whatever the client sent.
       if (isLocalhostOrigin(c)) banner.is_test = true;
-      else {
-        const creator = await getAuthenticatedUser(c);
-        if (creator && isDevModeActiveFor(await getDevMode(), creator.id)) banner.is_test = true;
-      }
+      else if (isDevModeActiveFor(await getDevMode(), user.id)) banner.is_test = true;
     }
     const denied = await enforceApprovalOnSave(c, banner, existing || null);
     if (denied) return denied;
@@ -880,6 +905,8 @@ app.get(`${ROUTE_PREFIX}/banners/:id/history`, async (c) => {
 // Update Banner
 app.put(`${ROUTE_PREFIX}/banners/:id`, async (c) => {
   try {
+    const { user, denied: noLogin } = await requireUser(c);
+    if (noLogin) return noLogin;
     const id = c.req.param("id");
     const banner = await c.req.json();
     
@@ -888,11 +915,6 @@ app.put(`${ROUTE_PREFIX}/banners/:id`, async (c) => {
         return c.json({ error: "ID mismatch" }, 400);
     }
     banner.id = id;
-
-    // Validate required fields
-    if (!banner.created_by) {
-        return c.json({ error: "created_by is required" }, 400);
-    }
 
     // Timestamps
     const now = () => new Date().toISOString();
@@ -914,6 +936,8 @@ app.put(`${ROUTE_PREFIX}/banners/:id`, async (c) => {
     // If status remains 'draft', we simply overwrite.
     
     const oldBanner = await kv.get(`banner:${id}`);
+    const forbidden = await guardBannerWrite(c, user, oldBanner || null, banner);
+    if (forbidden) return forbidden;
     // The test flag is fixed at creation: an update can neither add nor remove it.
     if (oldBanner?.is_test) banner.is_test = true; else delete banner.is_test;
 
@@ -1039,7 +1063,10 @@ app.put(`${ROUTE_PREFIX}/banners/:id`, async (c) => {
 // Create Asset
 app.post(`${ROUTE_PREFIX}/assets`, async (c) => {
   try {
+    const { user, denied } = await requireUser(c);
+    if (denied) return denied;
     const asset = await c.req.json();
+    asset.created_by = user.id; // from the token, never the body
     
     // Ensure ID exists
     if (!asset.id) {
@@ -1071,6 +1098,8 @@ app.post(`${ROUTE_PREFIX}/assets`, async (c) => {
 // Update Asset
 app.put(`${ROUTE_PREFIX}/assets/:id`, async (c) => {
   try {
+    const { denied } = await requireUser(c);
+    if (denied) return denied;
     const id = c.req.param("id");
     const updates = await c.req.json();
     
@@ -1159,6 +1188,7 @@ app.put(`${ROUTE_PREFIX}/assets/:id`, async (c) => {
         ...existingAsset,
         ...updates,
         id: id, // Ensure ID doesn't change
+        created_by: existingAsset.created_by, // never from the body
         updated_at: now
     };
 
@@ -1203,6 +1233,8 @@ app.get(`${ROUTE_PREFIX}/assets`, async (c) => {
 // Delete Asset
 app.delete(`${ROUTE_PREFIX}/assets/:id`, async (c) => {
   try {
+    const { denied } = await requireUser(c);
+    if (denied) return denied;
     const id = c.req.param("id");
     if (!id) {
       return c.json({ error: "Asset ID is required" }, 400);
@@ -1290,6 +1322,9 @@ app.get(`${ROUTE_PREFIX}/activities`, async (c) => {
 // Delete Activity (temporary admin cleanup)
 app.delete(`${ROUTE_PREFIX}/activities`, async (c) => {
   try {
+    const { user, denied } = await requireUser(c);
+    if (denied) return denied;
+    if (!(await isActiveAdmin(user))) return c.json({ error: "Admin access required" }, 403);
     const { timestamp, entity_id } = await c.req.json();
     if (!timestamp || !entity_id) {
       return c.json({ error: "timestamp and entity_id are required" }, 400);
@@ -1565,6 +1600,8 @@ app.delete(`${ROUTE_PREFIX}/trash/:id`, async (c) => {
 // Upload File
 app.post(`${ROUTE_PREFIX}/upload`, async (c) => {
   try {
+    const { denied } = await requireUser(c);
+    if (denied) return denied;
     const body = await c.req.parseBody();
     const file = body['file'];
     const path = body['path'] as string; // e.g. "Promo_Banner/user_123/timestamp_en.png"
@@ -1644,6 +1681,8 @@ app.post(`${ROUTE_PREFIX}/upload`, async (c) => {
 // Upload Avatar (Specific endpoint for avatars to allow flexible folder structure)
 app.post(`${ROUTE_PREFIX}/upload-avatar`, async (c) => {
   try {
+    const { denied } = await requireUser(c);
+    if (denied) return denied;
     const body = await c.req.parseBody();
     const file = body['file'];
     const path = body['path'] as string; 
@@ -1720,6 +1759,8 @@ app.post(`${ROUTE_PREFIX}/upload-avatar`, async (c) => {
 // Delete Files
 app.post(`${ROUTE_PREFIX}/delete-files`, async (c) => {
   try {
+    const { denied } = await requireUser(c);
+    if (denied) return denied;
     const { paths } = await c.req.json();
     
     if (!paths || !Array.isArray(paths) || paths.length === 0) {

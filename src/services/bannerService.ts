@@ -411,7 +411,7 @@ export const BannerService = {
     const response = await fetchWithRetry(`${SERVER_URL}/upload`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${publicAnonKey}`,
+        'Authorization': `Bearer ${await getAuthToken()}`,
       },
       body: formData,
     });
@@ -429,7 +429,7 @@ export const BannerService = {
     const response = await fetchWithRetry(`${SERVER_URL}/delete-files`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${publicAnonKey}`,
+        'Authorization': `Bearer ${await getAuthToken()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ paths }),
@@ -545,7 +545,7 @@ export const BannerService = {
       const response = await fetch(`${SERVER_URL}/activities`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${await getAuthToken()}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ timestamp, entity_id: entityId }),
