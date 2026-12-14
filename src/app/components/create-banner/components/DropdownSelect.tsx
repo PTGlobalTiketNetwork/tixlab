@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Upload } from 'lucide-react';
+import { Upload, FileEdit } from 'lucide-react';
 import chevronPaths from '../../../../imports/svg-dropdown-chevron';
 import iconPaths from '../../../../imports/svg-dropdown-icons';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
@@ -7,6 +7,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 interface Option {
   id: string;
   label: string;
+  /** Opt-in rich row: set `thumbnail` (url or null = placeholder) to render a 56x40 thumbnail + `sublabel`. */
+  thumbnail?: string | null;
+  sublabel?: string;
 }
 
 interface DropdownSelectProps {
@@ -76,7 +79,7 @@ export function DropdownSelect({
   const selectedOption = options.find(opt => opt.id === value);
   
   const filteredOptions = options.filter(opt => 
-    opt.label.toLowerCase().includes(searchQuery.toLowerCase())
+    `${opt.label} ${opt.sublabel ?? ''}`.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -95,7 +98,7 @@ export function DropdownSelect({
                      {placeholder}
                    </p>
                    <p className="font-sans leading-[1.43] text-[14px] w-full overflow-hidden text-ellipsis whitespace-nowrap text-[#303135]">
-                     {selectedOption.label}
+                     {selectedOption.sublabel ? `${selectedOption.label} · ${selectedOption.sublabel}` : selectedOption.label}
                    </p>
                   </>
                ) : (
@@ -162,12 +165,31 @@ export function DropdownSelect({
                   onChange(option.id);
                   setIsOpen(false);
                 }}
-                className="flex items-center justify-between px-[12px] py-[12px] hover:bg-[#f4f7fe] cursor-pointer"
+                className={`flex items-center justify-between px-[12px] hover:bg-[#f4f7fe] cursor-pointer ${option.thumbnail !== undefined ? 'gap-[12px] py-[8px]' : 'py-[12px]'}`}
               >
-                <span className="text-[16px] text-[#303135] font-sans leading-[1.38]">
-                  {option.label}
-                </span>
-                {value === option.id && <TdsIcOvalCheck />}
+                {option.thumbnail !== undefined ? (
+                  <>
+                    <div className="flex h-[40px] w-[56px] flex-none items-center justify-center overflow-hidden rounded-[4px] bg-[#f4f7fe]">
+                      {option.thumbnail ? (
+                        <img src={option.thumbnail} alt="" loading="lazy" className="h-full w-full object-contain" />
+                      ) : (
+                        <FileEdit className="h-[20px] w-[20px] text-[#C4C7CF]" />
+                      )}
+                    </div>
+                    <div className="flex min-w-0 grow flex-col">
+                      <span className="truncate text-[16px] text-[#303135] font-sans leading-[1.38]">{option.label}</span>
+                      {option.sublabel && <span className="truncate text-[12px] text-[#71747d] font-sans leading-[1.34]">{option.sublabel}</span>}
+                    </div>
+                    {value === option.id && <div className="flex-none"><TdsIcOvalCheck /></div>}
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[16px] text-[#303135] font-sans leading-[1.38]">
+                      {option.label}
+                    </span>
+                    {value === option.id && <TdsIcOvalCheck />}
+                  </>
+                )}
               </div>
             ))}
             

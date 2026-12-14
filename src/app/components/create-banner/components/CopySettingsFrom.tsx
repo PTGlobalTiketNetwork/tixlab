@@ -18,7 +18,7 @@ interface Props {
 
 /** "Copy settings from…" — pick an existing banner and copy its content + settings into the one being created. */
 export function CopySettingsFrom({ formData, onChange }: Props) {
-  const [banners, setBanners] = useState<{ id: string; label: string; form: any }[]>([]);
+  const [banners, setBanners] = useState<{ id: string; label: string; name: string; ratio: string; draft: boolean; thumb: string; form: any }[]>([]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function CopySettingsFrom({ formData, onChange }: Props) {
       .then((list) => setBanners(
         list
           .filter((b: any) => b.form_data && b.category === 'Promo Banner') // Promo Banners only (not DLP / Entry Point / other categories)
-          .map((b: any) => ({ id: b.id, label: `${b.name} · ${b.form_data.bannerRatio || ''}${b.status === 'draft' ? ' (draft)' : ''}`, form: b.form_data })),
+          .map((b: any) => ({ id: b.id, label: `${b.name} · ${b.form_data.bannerRatio || ''}${b.status === 'draft' ? ' (draft)' : ''}`, name: b.name, ratio: b.form_data.bannerRatio || '', draft: b.status === 'draft', thumb: b.thumbnail || b.form_data.keyVisualUrl || '', form: b.form_data })),
       ))
       .catch(() => toast.custom((id) => <TiketSnackbar id={id} message="Failed to load banners" variant="error" />));
   }, [open, banners.length]);
@@ -96,7 +96,7 @@ export function CopySettingsFrom({ formData, onChange }: Props) {
             <div className="flex flex-col gap-[8px]">
               <span className="text-[13px] text-[#71747d]">Reference project</span>
               <DropdownSelect
-                options={banners.map(({ id, label }) => ({ id, label }))}
+                options={banners.map(({ id, name, ratio, draft, thumb }) => ({ id, label: name, sublabel: `${ratio}${draft ? ' · Draft' : ''}`, thumbnail: thumb }))}
                 value={selectedId}
                 onChange={setSelectedId}
                 placeholder={banners.length ? 'Select a banner' : 'Loading banners…'}
