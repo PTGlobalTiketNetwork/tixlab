@@ -640,8 +640,9 @@ export function BannerListPage({
       // Same uniqueness rules as the editors: DLP / TTD projects within their own category, everything else across all banners.
       const category = getBannerCategory(banner);
       const perCategory = category === 'DLP Assets' || category === 'TTD Promo Asset';
-      const all = await BannerService.listBanners();
-      const taken = all.some((b) => b.id !== banner.id && (!perCategory || getBannerCategory(b) === category) && (b.name || '').trim().toLowerCase() === name.toLowerCase());
+      const taken = perCategory
+        ? await BannerService.isNameTaken(category, name, banner.id)
+        : (await BannerService.listBanners()).some((b) => b.id !== banner.id && (b.name || '').trim().toLowerCase() === name.toLowerCase());
       if (taken) {
         setRenameTarget((t) => (t ? { ...t, error: perCategory ? `Name already exists in ${category}. Please choose another.` : 'Banner name already exists. Please choose another.' } : t));
         return;

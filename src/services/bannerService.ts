@@ -122,6 +122,12 @@ export const BannerService = {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${await getAuthToken()}` },
     });
+    // ponytail: remove this 404 branch once the Supabase function is deployed everywhere. Only the OLD function answers 404
+    // here (the path falls into /banners/:id); fail open so name entry keeps working during rollout.
+    if (response.status === 404) {
+      console.warn('name-taken endpoint not available (Supabase function not updated yet); skipping duplicate-name check');
+      return false;
+    }
     if (!response.ok) throw new Error('Failed to check project name');
     return !!(await response.json()).taken;
   },
