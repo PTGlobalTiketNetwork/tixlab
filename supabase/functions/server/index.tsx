@@ -758,6 +758,7 @@ async function guardBannerWrite(c: any, user: any, stored: any | null, banner: a
     // "Adjust & approve": the category's illustrator saves their adjustments to an item in review (PUT), then calls /review.
     const adjusting = stored.status === "ready_for_approval" && isIllustratorFor(await getAccessMember(user), stored.category);
     if (!adjusting) return c.json({ error: "You can only edit your own banners and projects until they are published" }, 403);
+    banner.category = stored.category; // illustrator can't move the item into a non-gated category via the body
   }
   banner.created_by = stored ? stored.created_by : user.id;
   if (stored || banner.last_edited_by_id) {
