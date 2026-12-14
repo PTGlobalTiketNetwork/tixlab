@@ -810,7 +810,7 @@ app.post(`${ROUTE_PREFIX}/banners`, async (c) => {
   }
 });
 
-// Duplicate project-name check. Sees every draft (names are unique across users) but answers only { taken }.
+// Duplicate project-name check. category optional: none = across all banners. Sees every draft (names are unique across users) but answers only { taken }.
 // Registered before /banners/:id so "name-taken" is not read as an id.
 app.get(`${ROUTE_PREFIX}/banners/name-taken`, async (c) => {
   try {
@@ -818,13 +818,13 @@ app.get(`${ROUTE_PREFIX}/banners/name-taken`, async (c) => {
     if (!user) return c.json({ error: "Unauthorized" }, 401);
     const category = c.req.query("category") || "";
     const name = (c.req.query("name") || "").trim().toLowerCase();
-    if (!category || !name) return c.json({ error: "category and name are required" }, 400);
+    if (!name) return c.json({ error: "name is required" }, 400);
     const excludeId = c.req.query("excludeId");
     // Test records only count for callers with Dev mode on (client sends includeTest), as the lists do
     const includeTest = c.req.query("includeTest") === "1";
     const banners = await withRetry(() => kv.getByPrefix("banner:"));
     const taken = banners.some((b: any) =>
-      b.id !== excludeId && b.category === category && (includeTest || !b.is_test) &&
+      b.id !== excludeId && (!category || b.category === category) && (includeTest || !b.is_test) &&
       String(b.name || "").trim().toLowerCase() === name);
     return c.json({ taken });
   } catch (err) {
