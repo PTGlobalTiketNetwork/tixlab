@@ -10,7 +10,7 @@ import { CustomPagination } from '../ui/CustomPagination';
 import { Lightbox } from '../Lightbox';
 import { DeleteConfirmDialog } from '../DeleteConfirmDialog';
 import { Session } from '@supabase/supabase-js';
-import { projectId, publicAnonKey } from '../../../../utils/supabase/info';
+import { projectId } from '../../../../utils/supabase/info';
 import { getAuthToken } from '../../../utils/supabase/client';
 import TdsIcSparklingGeneral from '../../../imports/TdsIcSparklingGeneral';
 import { toast } from 'sonner';
@@ -1158,7 +1158,7 @@ export function ImageGeneration({ session }: ImageGenerationProps) {
       await fetch(`${SERVER_URL}/delete-files`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${await getAuthToken()}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ paths })
@@ -1213,7 +1213,7 @@ export function ImageGeneration({ session }: ImageGenerationProps) {
       const res = await fetch(`${SERVER_URL}/upload`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`
+          'Authorization': `Bearer ${await getAuthToken()}`
         },
         body: formData
       });
@@ -1444,7 +1444,7 @@ export function ImageGeneration({ session }: ImageGenerationProps) {
 
         const uploadRes = await fetch(`${SERVER_URL}/upload`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${publicAnonKey}` },
+            headers: { 'Authorization': `Bearer ${await getAuthToken()}` },
             body: formData
         });
 

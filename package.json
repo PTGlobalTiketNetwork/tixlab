@@ -6,7 +6,8 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "check:ai-access": "node scripts/check-ai-access.mjs"
+    "check:ai-access": "node scripts/check-ai-access.mjs",
+    "check:write-auth": "node scripts/check-write-auth.mjs"
   },
   "dependencies": {
     "@dotlottie/react-player": "^1.6.19",

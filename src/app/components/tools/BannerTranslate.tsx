@@ -26,7 +26,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Lightbox } from '../Lightbox';
 import { DeleteConfirmDialog } from '../DeleteConfirmDialog';
 import { AVAILABLE_RESOLUTIONS, AVAILABLE_RATIOS } from '../../../config/generative-resize-presets';
-import { projectId, publicAnonKey } from '../../../../utils/supabase/info';
+import { projectId } from '../../../../utils/supabase/info';
 import { supabase, getAuthToken } from '../../../utils/supabase/client';
 import TdsSiGeneralError from '../../../imports/TdsSiGeneralError404-2031-7672';
 import TdsIcSparklingGeneral from '../../../imports/TdsIcSparklingGeneral';
@@ -260,7 +260,7 @@ export function BannerTranslate({ session }: BannerTranslateProps) {
       await fetch(`${SERVER_URL}/delete-files`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${await getAuthToken()}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ paths: [path] })
@@ -342,7 +342,7 @@ export function BannerTranslate({ session }: BannerTranslateProps) {
       const res = await fetch(`${SERVER_URL}/upload`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`
+          'Authorization': `Bearer ${await getAuthToken()}`
         },
         body: formData
       });
@@ -572,7 +572,7 @@ export function BannerTranslate({ session }: BannerTranslateProps) {
 
         const uploadRes = await fetch(`${SERVER_URL}/upload`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${publicAnonKey}` },
+            headers: { 'Authorization': `Bearer ${await getAuthToken()}` },
             body: formData
         });
 

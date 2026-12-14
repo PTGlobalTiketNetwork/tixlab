@@ -1,4 +1,5 @@
-import { projectId, publicAnonKey } from '../../utils/supabase/info';
+import { projectId } from '../../utils/supabase/info';
+import { getAuthToken } from '../utils/supabase/client';
 import { Asset } from '../types/asset';
 import { BannerService } from './bannerService';
 
@@ -58,7 +59,7 @@ export const AssetService = {
     const response = await fetch(`${SERVER_URL}/assets`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${publicAnonKey}`,
+        'Authorization': `Bearer ${await getAuthToken()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -97,7 +98,7 @@ export const AssetService = {
     const response = await fetch(`${SERVER_URL}/assets/${asset.id}`, {
       method: 'PUT',
       headers: {
-        'Authorization': `Bearer ${publicAnonKey}`,
+        'Authorization': `Bearer ${await getAuthToken()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(asset),
@@ -132,7 +133,7 @@ export const AssetService = {
     const response = await fetch(`${SERVER_URL}/assets`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${await getAuthToken()}`,
         },
       });
       
@@ -171,7 +172,7 @@ export const AssetService = {
     const response = await fetch(`${SERVER_URL}/assets/${id}`, {
       method: 'DELETE',
       headers: {
-        'Authorization': `Bearer ${publicAnonKey}`,
+        'Authorization': `Bearer ${await getAuthToken()}`,
       },
     });
 
