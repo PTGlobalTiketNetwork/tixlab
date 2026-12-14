@@ -20,7 +20,7 @@ type Outcome = { status: string; reviewedBy?: string; decision?: string } | 'del
 function labelOf(n: AppNotification, outcome?: Outcome): { label: string; className: string; byline: string } {
   // A review request that is already handled: say how, in the colour of what happened
   if (n.type === 'approval_requested' && outcome) {
-    if (outcome === 'deleted') return { label: 'Deleted', className: STATUS_COLORS.deleted, byline: `Submitted by ${n.actorName}` };
+    if (outcome === 'deleted') return { label: 'No longer waiting', className: STATUS_COLORS.neutral, byline: `Submitted by ${n.actorName}` };
     const by = outcome.reviewedBy ? ` by ${outcome.reviewedBy}` : '';
     if (outcome.decision === 'changes_requested') return { label: 'Changes requested', className: STATUS_COLORS.changesRequested, byline: `Sent back${by}` };
     return { label: outcome.status === 'published' ? 'Published' : 'Approved', className: STATUS_COLORS.approved, byline: `Approved${by}` };
@@ -73,6 +73,7 @@ export function NotificationBell({ isCollapsed = false, variant = 'sidebar' }: {
     await Promise.all(ids.map(async (id) => {
       try {
         const b: any = await BannerService.getBanner(id);
+        // null = deleted, or sent back and now the creator's private draft (404): either way no longer waiting for review
         if (!b) found[id] = 'deleted';
         else if (b.status !== 'ready_for_approval') found[id] = { status: b.status, reviewedBy: b.approval?.reviewedByName, decision: b.approval?.decision };
       } catch { /* unknown: leave it as it is */ }

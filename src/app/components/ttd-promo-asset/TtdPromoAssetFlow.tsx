@@ -161,8 +161,7 @@ export function TtdPromoAssetFlow({ userName, userId, userAvatar, onBack, initia
     if (!trimmed) { setNameState({ status: 'idle' }); return false; }
     setNameState({ status: 'checking' });
     try {
-      const list = await BannerService.listBanners();
-      const taken = list.some((b) => b.id !== draftIdRef.current && b.category === 'TTD Promo Asset' && b.name.trim().toLowerCase() === trimmed.toLowerCase());
+      const taken = await BannerService.isNameTaken('TTD Promo Asset', trimmed, draftIdRef.current);
       if (taken) { setNameState({ status: 'invalid', message: 'Project name already exists in TTD Promo Asset. Please choose another.' }); return false; }
       setNameState({ status: 'valid' });
       return true;
