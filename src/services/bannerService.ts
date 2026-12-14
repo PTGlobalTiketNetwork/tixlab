@@ -87,7 +87,7 @@ export const BannerService = {
       const response = await fetchWithRetry(`${SERVER_URL}/banners/${id}`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${await getAuthToken()}`,
         },
       });
       
@@ -113,11 +113,24 @@ export const BannerService = {
       };
   },
 
+  // Is another project in this category already called `name`? Asked of the server so other people's drafts count too.
+  async isNameTaken(category: string, name: string, excludeId?: string): Promise<boolean> {
+    const qs = new URLSearchParams({ category, name: name.trim() });
+    if (excludeId) qs.set('excludeId', excludeId);
+    if (showTestData) qs.set('includeTest', '1');
+    const response = await fetchWithRetry(`${SERVER_URL}/banners/name-taken?${qs}`, {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${await getAuthToken()}` },
+    });
+    if (!response.ok) throw new Error('Failed to check project name');
+    return !!(await response.json()).taken;
+  },
+
   async listBanners(): Promise<Banner[]> {
     const response = await fetchWithRetry(`${SERVER_URL}/banners`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${publicAnonKey}`,
+        'Authorization': `Bearer ${await getAuthToken()}`,
       },
     });
     
@@ -202,7 +215,7 @@ export const BannerService = {
       const response = await fetchWithRetry(`${SERVER_URL}/banners/${id}/history`, {
         method: 'GET',
         headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
+            'Authorization': `Bearer ${await getAuthToken()}`,
         },
       });
       if (!response.ok) return [];
@@ -216,7 +229,7 @@ export const BannerService = {
   async patchBanner(id: string, changes: Record<string, any>): Promise<any> {
     const response = await fetchWithRetry(`${SERVER_URL}/banners/${id}`, {
       method: 'GET',
-      headers: { 'Authorization': `Bearer ${publicAnonKey}` },
+      headers: { 'Authorization': `Bearer ${await getAuthToken()}` },
     });
     if (!response.ok) throw new Error(`Banner not found (${response.status})`);
     const current = await response.json();

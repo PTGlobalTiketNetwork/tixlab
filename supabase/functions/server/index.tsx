@@ -810,13 +810,39 @@ app.post(`${ROUTE_PREFIX}/banners`, async (c) => {
   }
 });
 
+// Duplicate project-name check. Sees every draft (names are unique across users) but answers only { taken }.
+// Registered before /banners/:id so "name-taken" is not read as an id.
+app.get(`${ROUTE_PREFIX}/banners/name-taken`, async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    const category = c.req.query("category") || "";
+    const name = (c.req.query("name") || "").trim().toLowerCase();
+    if (!category || !name) return c.json({ error: "category and name are required" }, 400);
+    const excludeId = c.req.query("excludeId");
+    // Test records only count for callers with Dev mode on (client sends includeTest), as the lists do
+    const includeTest = c.req.query("includeTest") === "1";
+    const banners = await withRetry(() => kv.getByPrefix("banner:"));
+    const taken = banners.some((b: any) =>
+      b.id !== excludeId && b.category === category && (includeTest || !b.is_test) &&
+      String(b.name || "").trim().toLowerCase() === name);
+    return c.json({ taken });
+  } catch (err) {
+    console.error("Error checking banner name:", err);
+    return c.json({ error: "Failed to check name" }, 500);
+  }
+});
+
 // Get Single Banner
 app.get(`${ROUTE_PREFIX}/banners/:id`, async (c) => {
   try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
     const id = c.req.param("id");
     const banner = await kv.get(`banner:${id}`);
     
-    if (!banner) {
+    // 404 (not 403) for someone else's draft, so its existence is not revealed
+    if (!banner || !canSeeBanner(user, banner)) {
         return c.json({ error: "Banner not found" }, 404);
     }
     
@@ -830,7 +856,12 @@ app.get(`${ROUTE_PREFIX}/banners/:id`, async (c) => {
 // Get Banner History
 app.get(`${ROUTE_PREFIX}/banners/:id/history`, async (c) => {
     try {
+        const user = await getAuthenticatedUser(c);
+        if (!user) return c.json({ error: "Unauthorized" }, 401);
         const id = c.req.param("id");
+        // Same visibility rule as the banner itself (a trashed draft is still its creator's only)
+        const parent = (await kv.get(`banner:${id}`)) ?? (await kv.get(`${TRASH_PREFIX}${id}`));
+        if (parent && !canSeeBanner(user, parent)) return c.json({ error: "Banner not found" }, 404);
         // Fetch all keys starting with banner_history:{id}:
         const historyPrefix = `banner_history:${id}:`;
         const items = await withRetry(() => kv.getByPrefix(historyPrefix));
@@ -1229,8 +1260,10 @@ app.delete(`${ROUTE_PREFIX}/assets/:id`, async (c) => {
 // Get All Banners
 app.get(`${ROUTE_PREFIX}/banners`, async (c) => {
   try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
     const banners = await withRetry(() => kv.getByPrefix("banner:"));
-    return c.json(banners);
+    return c.json(banners.filter((b: any) => canSeeBanner(user, b)));
   } catch (err) {
     console.error("Error fetching banners:", err);
     return c.json({ error: "Failed to fetch banners" }, 500);
@@ -1286,6 +1319,12 @@ async function isActiveAdmin(user: any): Promise<boolean> {
 async function canManageBanner(user: any, banner: any): Promise<boolean> {
   if (banner?.created_by && banner.created_by === user.id) return true;
   return await isActiveAdmin(user);
+}
+
+// A draft is its creator's alone (admins included); every other status stays visible as before.
+// Fails closed: a draft with no created_by is visible to nobody.
+function canSeeBanner(user: any, banner: any): boolean {
+  return banner?.status !== "draft" || (!!banner.created_by && banner.created_by === user.id);
 }
 
 // Permanently remove a banner record (live or trashed) + its history, and any storage file nothing else references.
