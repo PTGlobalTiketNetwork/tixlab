@@ -113,9 +113,10 @@ export const BannerService = {
       };
   },
 
-  // Is another project in this category already called `name`? Asked of the server so other people's drafts count too.
-  async isNameTaken(category: string, name: string, excludeId?: string): Promise<boolean> {
-    const qs = new URLSearchParams({ category, name: name.trim() });
+  // Is another project in this category (or, with no category, in any category) already called `name`? Asked of the server so other people's drafts count too.
+  async isNameTaken(category: string | undefined, name: string, excludeId?: string): Promise<boolean> {
+    const qs = new URLSearchParams({ name: name.trim() });
+    if (category) qs.set('category', category);
     if (excludeId) qs.set('excludeId', excludeId);
     if (showTestData) qs.set('includeTest', '1');
     const response = await fetchWithRetry(`${SERVER_URL}/banners/name-taken?${qs}`, {
@@ -124,7 +125,8 @@ export const BannerService = {
     });
     // ponytail: remove this 404 branch once the Supabase function is deployed everywhere. Only the OLD function answers 404
     // here (the path falls into /banners/:id); fail open so name entry keeps working during rollout.
-    if (response.status === 404) {
+    // Category-less checks also fail open on 400: the old function requires a category.
+    if (response.status === 404 || (!category && response.status === 400)) {
       console.warn('name-taken endpoint not available (Supabase function not updated yet); skipping duplicate-name check');
       return false;
     }
@@ -436,20 +438,6 @@ export const BannerService = {
     if (!response.ok) {
       const err = await response.json();
       throw new Error(err.error || 'Failed to delete files');
-    }
-  },
-
-  async checkBannerName(name: string): Promise<{ exists: boolean; id?: string }> {
-    try {
-        const banners = await this.listBanners();
-        const found = banners.find(b => b.name.trim().toLowerCase() === name.trim().toLowerCase());
-        if (found) {
-            return { exists: true, id: found.id };
-        }
-        return { exists: false };
-    } catch (e) {
-        console.error("Failed to check banner name", e);
-        return { exists: false };
     }
   },
 

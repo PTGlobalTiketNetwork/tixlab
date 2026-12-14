@@ -455,30 +455,19 @@ export function CreateBanner({
           return false;
       }
 
-      // If name hasn't changed from initial and we are editing, it's valid (unless we want to re-validate)
-      // Actually, checkBannerName with editingId should handle this.
-      
       setNameValidation({ status: 'checking' });
       
       try {
-          const check = await BannerService.checkBannerName(trimmedName);
-          
-          if (check.exists) {
-              // If we are editing and the found ID matches our ID, it's valid (we own the name)
-              if (draftIdRef.current && check.id === draftIdRef.current) {
-                  setNameValidation({ status: 'valid' });
-                  return true;
-              } else {
-                  setNameValidation({ 
-                      status: 'invalid', 
-                      message: 'Banner name already exists. Please choose another.' 
-                  });
-                  return false;
-              }
-          } else {
-              setNameValidation({ status: 'valid' });
-              return true;
+          const taken = await BannerService.isNameTaken(undefined, trimmedName, draftIdRef.current || undefined);
+          if (taken) {
+              setNameValidation({ 
+                  status: 'invalid', 
+                  message: 'Banner name already exists. Please choose another.' 
+              });
+              return false;
           }
+          setNameValidation({ status: 'valid' });
+          return true;
       } catch (error) {
           console.error("Name validation failed", error);
           // Fail open or closed? Let's fail open but warn? Or just stay idle?
